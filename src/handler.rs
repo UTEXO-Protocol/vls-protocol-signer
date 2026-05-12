@@ -1296,7 +1296,7 @@ impl Handler for ChannelHandler {
                 let feerate_sat_per_kw = m.feerate;
                 // Flip offered and received
                 let (offered_htlcs, received_htlcs) = extract_htlcs(&m.htlcs);
-                let sig = self.node.with_channel(&self.channel_id, |chan| {
+                let (sig, htlc_sigs) = self.node.with_channel(&self.channel_id, |chan| {
                     chan.sign_counterparty_commitment_tx(
                         &tx,
                         &witscripts,
@@ -1307,7 +1307,12 @@ impl Handler for ChannelHandler {
                         received_htlcs.clone(),
                     )
                 })?;
-                Ok(Box::new(msgs::SignTxReply { signature: to_bitcoin_sig(sig) }))
+                Ok(Box::new(msgs::SignCommitmentTxWithHtlcsReply {
+                    signature: to_bitcoin_sig(sig),
+                    htlc_signatures: Array(
+                        htlc_sigs.into_iter().map(|s| to_bitcoin_sig(s)).collect(),
+                    ),
+                }))
             }
             Message::SignRemoteCommitmentTx2(m) => {
                 let remote_per_commitment_point =
